@@ -57,6 +57,7 @@ export default function App() {
   const [notebooks, setNotebooks] = useState([]);
   const [activeNb, setActiveNb] = useState(null);
   const [compilerInfo, setCompilerInfo] = useState('');
+  const [supportedStandards, setSupportedStandards] = useState([]);
   const [runningCells, setRunningCells] = useState({});
   const [runningAll, setRunningAll] = useState(false);
   const [saveState, setSaveState] = useState('saved'); // saved | saving | error
@@ -96,6 +97,9 @@ export default function App() {
         ]);
         if (cancelled) return;
         if (health?.compiler) setCompilerInfo(health.compiler);
+        if (Array.isArray(health?.supportedStandards) && health.supportedStandards.length > 0) {
+          setSupportedStandards(health.supportedStandards);
+        }
         setNotebooks(list);
 
         if (list.length > 0) {
@@ -450,6 +454,7 @@ export default function App() {
         onToggleSidebar={() => setSidebarOpen((v) => !v)}
         onRename={(title) => updateNotebook((prev) => ({ ...prev, title }))}
         onStandardChange={(standard) => updateNotebook((prev) => ({ ...prev, standard }), true)}
+        supportedStandards={supportedStandards}
         onRunAll={handleRunAll}
         onClearAll={handleClearAllOutputs}
         onAddCode={() => handleInsertCell('code')}

@@ -1,9 +1,57 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 
-const ALLOWED_STANDARDS = new Set(['c++17', 'c++20', 'c++23']);
+const CANDIDATE_STANDARDS = ['c++23', 'c++20', 'c++17', 'c++14', 'c++11', 'c++98'];
+
+function detectSupportedStandards() {
+  const supported = [];
+  for (const std of CANDIDATE_STANDARDS) {
+    try {
+      const res = spawnSync('g++', [`-std=${std}`, '-x', 'c++', '-fsyntax-only', '-'], {
+        input: '',
+        stdio: ['pipe', 'ignore', 'ignore'],
+        timeout: 4000,
+      });
+      if (res.status === 0) {
+        supported.push(std);
+      }
+    } catch {
+      // Skip unsupported or unavailable flag
+    }
+  }
+  return supported;
+}
+
+// Ordered newest -> oldest
+const SUPPORTED_STANDARDS = detectSupportedStandards();
+const DEFAULT_STANDARD = SUPPORTED_STANDARDS.includes('c++20')
+  ? 'c++20'
+  : SUPPORTED_STANDARDS[0] || '';
+
+export function getSupportedStandards() {
+  return [...SUPPORTED_STANDARDS].reverse(); // oldest -> newest for UI dropdown
+}
+
+export function getDefaultStandard() {
+  return DEFAULT_STANDARD || 'c++14';
+}
+
+export function resolveStandard(requested) {
+  const want = typeof requested === 'string' ? requested.toLowerCase() : '';
+  if (SUPPORTED_STANDARDS.length === 0) {
+    return { standard: null, fallbackFrom: null };
+  }
+  if (SUPPORTED_STANDARDS.includes(want)) {
+    return { standard: want, fallbackFrom: null };
+  }
+  return {
+    standard: DEFAULT_STANDARD,
+    fallbackFrom: want || null,
+  };
+}
+
 const COMPILE_TIMEOUT_MS = 10_000;
 const RUN_TIMEOUT_MS = 3_000;
 const MAX_OUTPUT_BYTES = 64 * 1024;
@@ -248,7 +296,7 @@ export async function runCpp({ code, stdin = '', standard = 'c++20', autoWrap = 
     };
   }
 
-  const std = ALLOWED_STANDARDS.has(standard) ? standard : 'c++20';
+  const { standard: resolvedStd, fallbackFrom } = resolveStandard(standard);
   const wasWrapped = Boolean(autoWrap && !hasMainFunction(code));
   const sourceCode = wasWrapped ? wrapSnippet(code) : code;
 
@@ -257,14 +305,24 @@ export async function runCpp({ code, stdin = '', standard = 'c++20', autoWrap = 
   try {
     tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'codelab-'));
     const srcFile = path.join(tmpDir, 'main.cpp');
-    const outFile = path.join(tmpDir, 'program');
+    const outFile = path.join(tmpDir, process.platform === 'win32' ? 'program.exe' : 'program');
     await fs.writeFile(srcFile, sourceCode, 'utf8');
 
-    const compileResult = await runProcess(
-      'g++',
-      [`-std=${std}`, '-O2', '-Wall', '-Wextra', '-fdiagnostics-color=never', srcFile, '-o', outFile],
-      { cwd: tmpDir, timeoutMs: COMPILE_TIMEOUT_MS }
-    );
+    const compileArgs = [
+      ...(resolvedStd ? [`-std=${resolvedStd}`] : []),
+      '-O2',
+      '-Wall',
+      '-Wextra',
+      '-fdiagnostics-color=never',
+      srcFile,
+      '-o',
+      outFile,
+    ];
+
+    const compileResult = await runProcess('g++', compileArgs, {
+      cwd: tmpDir,
+      timeoutMs: COMPILE_TIMEOUT_MS,
+    });
 
     if (compileResult.spawnError) {
       return {
@@ -367,6 +425,8 @@ export async function runCpp({ code, stdin = '', standard = 'c++20', autoWrap = 
       signal: execResult.signal,
       truncated: execResult.truncated,
       wasWrapped,
+      usedStandard: resolvedStd,
+      fallbackFrom,
     };
   } finally {
     if (tmpDir) {

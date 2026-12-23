@@ -3,7 +3,12 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { runCpp, wrapSnippet } from './runner.js';
+import {
+  runCpp,
+  wrapSnippet,
+  getSupportedStandards,
+  getDefaultStandard,
+} from './runner.js';
 import {
   listNotebooks,
   getNotebook,
@@ -27,10 +32,15 @@ try {
   // Handled gracefully
 }
 
+const supportedStandards = getSupportedStandards();
+const defaultStandard = getDefaultStandard();
+
 app.get('/api/health', (_req, res) => {
   res.json({
     ok: true,
     compiler: compilerVersion,
+    supportedStandards,
+    defaultStandard,
     storage: 'local-file',
   });
 });

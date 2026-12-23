@@ -442,6 +442,14 @@ export default function CodeCell({
               {!running && cell.output && cell.output.compileMs > 0 && (
                 <span className="timing-meta">compile {cell.output.compileMs}ms</span>
               )}
+              {!running && cell.output?.fallbackFrom && cell.output?.usedStandard && (
+                <span
+                  className="timing-meta"
+                  title={`Your installed g++ doesn't support ${cell.output.fallbackFrom}, so codeLab compiled with ${cell.output.usedStandard}.`}
+                >
+                  used {cell.output.usedStandard.toUpperCase()} (auto)
+                </span>
+              )}
               {!running && cell.output?.wasWrapped && (
                 <span className="timing-meta">auto-wrapped snippet</span>
               )}

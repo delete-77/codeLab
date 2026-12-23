@@ -22,6 +22,7 @@ export default function TopBar({
   onToggleSidebar,
   onRename,
   onStandardChange,
+  supportedStandards,
   onRunAll,
   onClearAll,
   onAddCode,
@@ -31,6 +32,14 @@ export default function TopBar({
   theme,
   onToggleTheme,
 }) {
+  const stdOptions =
+    Array.isArray(supportedStandards) && supportedStandards.length > 0
+      ? supportedStandards
+      : ['c++17', 'c++20', 'c++23'];
+  const currentStd = stdOptions.includes(notebook?.standard)
+    ? notebook.standard
+    : stdOptions[stdOptions.length - 1];
+
   return (
     <header className="topbar">
       <div className="topbar-left">
@@ -107,14 +116,16 @@ export default function TopBar({
         <select
           id="select-cpp-standard"
           className="std-select"
-          value={notebook?.standard || 'c++20'}
+          value={currentStd}
           onChange={(e) => onStandardChange(e.target.value)}
-          title="C++ language standard"
+          title="C++ language standard supported by your installed g++"
           aria-label="C++ standard"
         >
-          <option value="c++17">C++17</option>
-          <option value="c++20">C++20</option>
-          <option value="c++23">C++23</option>
+          {stdOptions.map((std) => (
+            <option key={std} value={std}>
+              {std.toUpperCase()}
+            </option>
+          ))}
         </select>
 
         <button
